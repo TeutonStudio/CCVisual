@@ -8,3 +8,5 @@ run/
 out/
 
 *.log
+/gradle/
+/src/test/
