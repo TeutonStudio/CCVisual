@@ -27,7 +27,7 @@ side="BOTH"
 [[dependencies.${mod_id}]]
 # CC:Tweaked uses "computercraft" as its NeoForge mod id.
 modId="computercraft"
-type="optional"
+type="required"
 versionRange="${cc_tweaked_version_range}"
 ordering="AFTER"
 side="BOTH"

@@ -1,0 +1,54 @@
+{
+  "credit": "Based on the Blockbench model supplied for CCVisual",
+  "render_type": "cutout",
+  "ambientocclusion": false,
+  "textures": {
+    "computer_front": "computercraft:block/computer_advanced_front",
+    "computer_side": "computercraft:block/computer_advanced_side",
+    "computer_top": "computercraft:block/computer_advanced_top",
+    "screen": "computercraft:block/monitor_advanced_0",
+    "particle": "computercraft:block/computer_advanced_side"
+  },
+  "elements": [
+    {
+      "name": "computer",
+      "from": [0, 0, 0],
+      "to": [16, 16, 16],
+      "faces": {
+        "north": { "uv": [0, 0, 16, 16], "texture": "#computer_front", "cullface": "north" },
+        "east": { "uv": [0, 0, 16, 16], "texture": "#computer_side", "cullface": "east" },
+        "south": { "uv": [0, 0, 16, 16], "texture": "#computer_side", "cullface": "south" },
+        "west": { "uv": [0, 0, 16, 16], "texture": "#computer_side", "cullface": "west" },
+        "up": { "uv": [0, 0, 16, 16], "texture": "#computer_top", "cullface": "up" },
+        "down": { "uv": [0, 0, 16, 16], "texture": "#computer_top", "cullface": "down" }
+      }
+    },
+    {
+      "name": "script_screen",
+      "from": [-16, 15, -16],
+      "to": [32, 20, 32],
+      "rotation": { "angle": 45, "axis": "z", "origin": [0, 15, 0], "rescale": false },
+      "faces": {
+        "north": { "uv": [0, 0, 16, 5], "texture": "#computer_side" },
+        "east": { "uv": [0, 0, 16, 5], "texture": "#computer_side" },
+        "south": { "uv": [0, 0, 16, 5], "texture": "#computer_side" },
+        "west": { "uv": [0, 0, 16, 5], "texture": "#computer_side" },
+        "up": { "uv": [0, 0, 16, 16], "texture": "#screen" },
+        "down": { "uv": [0, 0, 16, 16], "texture": "#computer_side" }
+      }
+    },
+    {
+      "name": "screen_mount",
+      "from": [6, 16, 6],
+      "to": [10, 27, 10],
+      "faces": {
+        "north": { "uv": [0, 0, 4, 11], "texture": "#computer_side" },
+        "east": { "uv": [0, 0, 4, 11], "texture": "#computer_side" },
+        "south": { "uv": [0, 0, 4, 11], "texture": "#computer_side" },
+        "west": { "uv": [0, 0, 4, 11], "texture": "#computer_side" },
+        "up": { "uv": [0, 0, 4, 4], "texture": "#computer_top" },
+        "down": { "uv": [0, 0, 4, 4], "texture": "#computer_top" }
+      }
+    }
+  ]
+}
