@@ -3,7 +3,10 @@ package dev.teutonstudio.ccvisual
 import com.mojang.logging.LogUtils
 import dev.teutonstudio.ccvisual.registry.CCVisualRegistries
 import dev.teutonstudio.ccvisual.registry.ModItems
-import net.minecraft.world.item.CreativeModeTabs
+import net.minecraft.core.registries.Registries
+import net.minecraft.resources.ResourceKey
+import net.minecraft.resources.ResourceLocation
+import net.minecraft.world.item.CreativeModeTab
 import net.neoforged.fml.ModLoadingContext
 import net.neoforged.fml.common.Mod
 import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent
@@ -24,8 +27,13 @@ object CCVisual {
     }
 
     private fun addCreativeTabEntries(event: BuildCreativeModeTabContentsEvent) {
-        if (event.tabKey == CreativeModeTabs.FUNCTIONAL_BLOCKS) {
+        if (event.tabKey == COMPUTERCRAFT_TAB) {
             event.accept(ModItems.SCRIPT_COMPUTER.get())
         }
     }
+
+    private val COMPUTERCRAFT_TAB: ResourceKey<CreativeModeTab> = ResourceKey.create(
+        Registries.CREATIVE_MODE_TAB,
+        ResourceLocation.fromNamespaceAndPath("computercraft", "tab"),
+    )
 }

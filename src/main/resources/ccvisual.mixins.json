@@ -1,0 +1,14 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "dev.teutonstudio.ccvisual.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "client.CreativeModeInventoryScreenAccessor",
+    "client.CreativeModeTabAccessor",
+    "client.CreativeModeTabSectionsMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

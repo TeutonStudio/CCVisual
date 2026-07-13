@@ -2,6 +2,7 @@ package dev.teutonstudio.ccvisual.client
 
 import dev.teutonstudio.ccvisual.CCVisual
 import dev.teutonstudio.ccvisual.world.block.ScriptComputerBlock
+import dev.teutonstudio.ccvisual.world.block.ScriptComputerPartBlock
 import dev.teutonstudio.ccvisual.world.block.entity.ScriptComputerBlockEntity
 import net.minecraft.client.Minecraft
 import net.neoforged.api.distmarker.Dist
@@ -13,8 +14,14 @@ import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent
 object ClientInteractionHandler {
     @SubscribeEvent
     fun rightClick(event: PlayerInteractEvent.RightClickBlock) {
-        if (!event.level.isClientSide || event.level.getBlockState(event.pos).block !is ScriptComputerBlock) return
-        val entity = event.level.getBlockEntity(event.pos) as? ScriptComputerBlockEntity ?: return
+        if (!event.level.isClientSide) return
+        val state = event.level.getBlockState(event.pos)
+        val anchor = when (state.block) {
+            is ScriptComputerBlock -> event.pos
+            is ScriptComputerPartBlock -> ScriptComputerPartBlock.anchorPos(event.pos, state)
+            else -> return
+        }
+        val entity = event.level.getBlockEntity(anchor) as? ScriptComputerBlockEntity ?: return
         Minecraft.getInstance().setScreen(EditorScreen(entity))
     }
 }
