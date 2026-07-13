@@ -1,0 +1,90 @@
+package dev.teutonstudio.ccvisual.world.block.entity
+
+import dev.teutonstudio.ccvisual.registry.ModBlockEntityTypes
+import net.minecraft.core.BlockPos
+import net.minecraft.core.HolderLookup
+import net.minecraft.nbt.CompoundTag
+import net.minecraft.network.protocol.Packet
+import net.minecraft.network.protocol.game.ClientGamePacketListener
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket
+import net.minecraft.world.level.block.Block
+import net.minecraft.world.level.block.entity.BlockEntity
+import net.minecraft.world.level.block.state.BlockState
+import java.util.UUID
+
+class ScriptComputerBlockEntity(pos: BlockPos, state: BlockState) :
+    BlockEntity(ModBlockEntityTypes.SCRIPT_COMPUTER.get(), pos, state) {
+
+    private var nodeGraphId: UUID? = null
+    private var nodeGraphRevision: Int = 0
+    var representationMode: RepresentationMode = RepresentationMode.NODEGRAPH
+        private set
+
+    fun ensureNodeGraphReference(): NodeGraphReference {
+        val currentId = nodeGraphId
+        if (currentId != null) {
+            return NodeGraphReference(currentId, nodeGraphRevision)
+        }
+
+        val newId = UUID.randomUUID()
+        nodeGraphId = newId
+        setChangedAndSync()
+        return NodeGraphReference(newId, nodeGraphRevision)
+    }
+
+    fun nodeGraphReference(): NodeGraphReference? =
+        nodeGraphId?.let { NodeGraphReference(it, nodeGraphRevision) }
+
+    fun updateNodeGraphRevision(revision: Int) {
+        require(revision >= nodeGraphRevision) { "NodeGraph revision must not move backwards" }
+        if (revision != nodeGraphRevision) {
+            nodeGraphRevision = revision
+            setChangedAndSync()
+        }
+    }
+
+    fun setRepresentationMode(mode: RepresentationMode) {
+        if (mode != representationMode) {
+            representationMode = mode
+            nodeGraphRevision++
+            setChangedAndSync()
+        }
+    }
+
+    override fun loadAdditional(tag: CompoundTag, registries: HolderLookup.Provider) {
+        super.loadAdditional(tag, registries)
+        nodeGraphId = if (tag.hasUUID(TAG_NODE_GRAPH_ID)) tag.getUUID(TAG_NODE_GRAPH_ID) else null
+        nodeGraphRevision = tag.getInt(TAG_NODE_GRAPH_REVISION)
+        representationMode = tag.getString(TAG_REPRESENTATION_MODE)
+            .takeIf(String::isNotBlank)
+            ?.let { runCatching { RepresentationMode.valueOf(it) }.getOrNull() }
+            ?: RepresentationMode.NODEGRAPH
+    }
+
+    override fun saveAdditional(tag: CompoundTag, registries: HolderLookup.Provider) {
+        super.saveAdditional(tag, registries)
+        nodeGraphId?.let { tag.putUUID(TAG_NODE_GRAPH_ID, it) }
+        tag.putInt(TAG_NODE_GRAPH_REVISION, nodeGraphRevision)
+        tag.putString(TAG_REPRESENTATION_MODE, representationMode.name)
+    }
+
+    override fun getUpdatePacket(): Packet<ClientGamePacketListener> = ClientboundBlockEntityDataPacket.create(this)
+
+    override fun getUpdateTag(registries: HolderLookup.Provider): CompoundTag =
+        CompoundTag().also { saveAdditional(it, registries) }
+
+    private fun setChangedAndSync() {
+        setChanged()
+        level?.sendBlockUpdated(worldPosition, blockState, blockState, Block.UPDATE_CLIENTS)
+    }
+
+    data class NodeGraphReference(val id: UUID, val revision: Int)
+
+    enum class RepresentationMode { LUA, NODEGRAPH }
+
+    companion object {
+        private const val TAG_NODE_GRAPH_ID = "nodeGraphId"
+        private const val TAG_NODE_GRAPH_REVISION = "nodeGraphRevision"
+        private const val TAG_REPRESENTATION_MODE = "representationMode"
+    }
+}

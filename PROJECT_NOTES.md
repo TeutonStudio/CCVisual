@@ -19,9 +19,9 @@ Dieses Dokument haelt Versionsentscheidungen, offene Designfragen und Hinweise f
 
 ### CC:Tweaked API
 
-- Entscheidung fuer das vorgegebene Ziel-Pack: `cc.tweaked:cc-tweaked-1.21.1-forge-api:1.119.0` als `compileOnly`.
-- Fundstelle: <https://maven.squiddev.cc/cc/tweaked/cc-tweaked-1.21.1-forge-api/maven-metadata.xml> listet 1.119.0. Die heruntergeladene API-JAR enthaelt die erwarteten Klassen unter `dan200/computercraft/api/`. Die offizielle 1.21.x-Javadoc verwendet weiterhin den Artefaktnamen `forge-api`, auch fuer NeoForge: <https://tweaked.cc/mc-1.21.x/javadoc/>.
-- Pack-Abweichung: Der am 2026-07-13 lokal auffindbare Client-Mods-Ordner von `TerrArchitecture v7` enthaelt bereits `cc-tweaked-1.21.1-forge-1.120.0.jar`, waehrend die Vorgabe dieses Projekts explizit 1.119.0 festlegt. Vor Einbau ins Pack muss entweder die Laufzeit wieder auf 1.119.0 vereinheitlicht oder diese Build-Entscheidung bewusst auf 1.120.0 aktualisiert werden. Gemischte Versionen sind nicht als freigegebener Zustand zu behandeln.
+- Entscheidung: `cc.tweaked:cc-tweaked-1.21.1-forge-api:1.120.0` als `compileOnly`; Laufzeitbereich `[1.120.0,1.121.0)`.
+- Fundstelle: Der lokale Client-Mods-Ordner von `TerrArchitecture v7` enthaelt `cc-tweaked-1.21.1-forge-1.120.0.jar`. <https://maven.squiddev.cc/cc/tweaked/cc-tweaked-1.21.1-forge-api/maven-metadata.xml> listet 1.120.0, und die offizielle 1.21.x-Javadoc verwendet `cc-tweaked-1.21.1-forge-api:1.120.0`: <https://tweaked.cc/mc-1.21.x/javadoc/>.
+- Konsequenz: Build-API und aktuelle Pack-Laufzeit sind auf 1.120.0 vereinheitlicht.
 
 ### Minecraft, NeoForge und Mappings
 
@@ -31,7 +31,7 @@ Dieses Dokument haelt Versionsentscheidungen, offene Designfragen und Hinweise f
 
 ## Offene Designfragen
 
-- CC:Tweaked ist in Phase 0 eine weiche Abhaengigkeit, da die leere Mod-Klasse noch keine CC-API zur Laufzeit aufruft. Sobald CCVisual zwingend API-Funktionen registriert oder verwendet, muss entschieden werden, ob `cctweaked` zu einer harten Abhaengigkeit wird.
+- Entschieden: CC:Tweaked ist ab dem Skriptcomputer eine harte Laufzeitabhaengigkeit. Das Blockmodell referenziert die Advanced-Computer- und Advanced-Monitor-Texturen aus CC:Tweaked 1.120.0.
 - Die Lizenz bleibt vorlaeufig `All Rights Reserved`, bis Alex eine andere Lizenz festlegt.
 
 ## Merkposten fuer die naechste Phase
@@ -43,5 +43,44 @@ Dieses Dokument haelt Versionsentscheidungen, offene Designfragen und Hinweise f
 ## Phase-0-Verifikation (2026-07-13)
 
 - `./gradlew clean build`: erfolgreich mit NeoForge 21.1.235; das erzeugte JAR enthaelt nur die Kotlin-Modklasse und `META-INF/neoforge.mods.toml`.
-- `./gradlew dependencies --configuration compileClasspath`: KFF 5.11.0 und alle Kotlin-Stdlib-Module werden einheitlich auf 2.3.0 aufgeloest; CC:Tweaked `forge-api` 1.119.0 ist vorhanden.
+- `./gradlew dependencies --configuration compileClasspath`: KFF 5.11.0 und alle Kotlin-Stdlib-Module werden einheitlich auf 2.3.0 aufgeloest; CC:Tweaked `forge-api` 1.120.0 ist vorhanden.
 - `./gradlew runClient`: erfolgreicher Start bis ins Hauptmenue ohne Crash-Report. Das Log bestaetigt `Kotlin For Forge Enabled!`, den Kotlin-Modcontainer fuer `dev.teutonstudio.ccvisual.CCVisual`, `CCVisual geladen` und den Ressourcen-Namespace `mod/ccvisual`.
+
+## Skriptcomputer-Grundlage (2026-07-13)
+
+- Registriert sind `ccvisual:script_computer` als Block und BlockItem sowie ein gleichnamiger BlockEntity-Typ.
+- Das gelieferte Blockbench-Modell wurde in ein gueltiges 1.21.1-Blockmodell ueberfuehrt. Die nicht unterstuetzte 50-Grad-Rotation wurde auf den groessten zulaessigen Vanilla-Wert 45 Grad korrigiert.
+- Computer und Bildschirm verwenden Texturen aus CC:Tweaked 1.120.0; `computercraft` ist deshalb nicht mehr optional.
+- Das Modell besitzt vier horizontale Ausrichtungen, eine zur 3x3-Ausdehnung passende abgestufte Kollisions-/Interaktionsform und eine Platzierungspruefung auf freien Raum. Unsichtbare Strukturteile reservieren danach alle betroffenen Zellen und leiten Abbau sowie Interaktion an den Anker weiter.
+- Die BlockEntity speichert und synchronisiert eine stabile NodeGraph-ID plus monotone Revision. Das eigentliche NodeGraph-Datenmodell und die GUI sind weiterhin nicht implementiert.
+- Client- und Dedicated-Server-Smoke-Tests starten mit CC:Tweaked 1.120.0 erfolgreich; der Server erreicht den Zustand `Done`.
+
+## Phase 2: P0-Selbstinspektion (2026-07-14)
+
+### Off-Screen-GUI-Rendering
+
+- `GuiGraphics` besitzt keinen eigenen Framebuffer und keinen RenderTarget-Parameter. Seine Zeichenoperationen laufen ueber den uebergebenen `MultiBufferSource.BufferSource` und damit gegen den aktuell gebundenen OpenGL-Framebuffer; `GuiGraphics.flush()` schliesst dessen Batches ab.
+- Die belastbare 1.21.1-Pipeline ist deshalb: `TextureTarget` auf dem Render-Thread anlegen, `bindWrite(true)`, einen `GuiGraphics(Minecraft, minecraft.renderBuffers().bufferSource())` erzeugen, Inhalt zeichnen und `flush()`, danach zwingend `minecraft.mainRenderTarget.bindWrite(true)` zum Wiederherstellen. Das Color-Attachment des Targets kann anschliessend als Textur auf der Bildschirmgeometrie verwendet werden. Target-Groesse und GUI-Pose muessen die gewuenschte virtuelle Aufloesung selbst abbilden, weil `GuiGraphics.guiWidth/guiHeight` weiterhin die Fenstergroesse melden.
+- Lokale Quellen: `build/moddev/artifacts/neoforge-21.1.235-sources.jar`, insbesondere `GuiGraphics.java`, `RenderTarget.java`, `TextureTarget.java`. Vanillas `Minecraft.grabPanoramixScreenshot` ist die Referenz fuer den Lebenszyklus (`TextureTarget`, `bindWrite(true)`, `destroyBuffers`, Wiederbinden des Haupttargets), rendert dort allerdings Weltinhalt statt Widgets. Eine fertige Vanilla-Referenz, die einen kompletten `Screen` in eine Textur rendert, ist in den 1.21.1-Quellen nicht vorhanden.
+
+### Mehrzeilen-Editor
+
+- Bestaetigt: `net.minecraft.client.gui.components.MultiLineEditBox` ist in Minecraft 1.21.1 vorhanden. Der oeffentliche Konstruktor sowie `setValue`, `getValue`, `setValueListener` und `setCharacterLimit` sind direkt nutzbar. Der Lua-Modus verwendet diese Klasse.
+- Quelle: dieselbe lokale NeoForge/Minecraft-Quellen-JAR, `net/minecraft/client/gui/components/MultiLineEditBox.java`.
+
+### Annotation-Discovery
+
+- `ModList.get().getAllScanData()` sammelt laut NeoForge/FML-4.0.42-Quellcode die Scan-Ergebnisse der unterschiedlichen Owning Files aus der vollstaendigen sortierten Modliste. Die Infrastruktur kann Annotationen damit grundsaetzlich ueber alle geladenen Mod-JARs liefern, nicht nur aus CCVisual.
+- Das reicht trotzdem nicht fuer einen verlaesslichen CC:Tweaked-Peripheral-Katalog: `@LuaFunction` sitzt oft auf konkreten Laufzeitklassen, dynamische Peripherals koennen `IDynamicPeripheral` verwenden, und Scan-Daten liefern weder konkrete Instanzen noch deren Netzwerkseite/Identitaet. Deshalb wird Option B (Reflection an der konkreten `IPeripheral`-Instanz) zuerst umgesetzt. Option A bleibt bewusst zurueckgestellt, bis Instanz-Discovery und dynamische Methoden stabil sind.
+- Quellen: FML `ModList.java` (`getAllScanData`: distinct Owning Files -> `IModFile.getScanResult`) und `ModFileScanData`; CC:Tweaked Core API 1.120.0, `LuaFunction.java` und `IPeripheral.java`.
+
+### Vorhandenes Graph-Modell
+
+- Unter `src/main` existierten vor Phase 2 keine NodeGraph-, Node-, Pin-, Registry-, Snippet-, Codegen- oder Parser-Klassen. Die einzige Vorarbeit war die persistente UUID-/Revisionsreferenz in `ScriptComputerBlockEntity`; das Phase-2-Modell wird daher einmalig neu angelegt und nicht parallel zu Altklassen aufgebaut.
+
+## Phase-2-Zwischenstand und offene Integrationspunkte (2026-07-14)
+
+- Implementiert und build-verifiziert sind Graph-/Pin-Modell, Built-in-Registry, Snippet-Katalog, konkrete `IPeripheral`-Reflection, Lua-Codegen, konservativer verlustfreier Lua-Import, persistenter/synchronisierter `representationMode`, vier Dialogmodi mit `MultiLineEditBox` sowie ein Pan-/Zoom-/Drag-Canvas.
+- Der Parser bildet derzeit einfache Zuweisungen und Funktionsaufrufe strukturiert ab. Kontrollbloecke und sonstige Syntax werden entsprechend der Fallback-Regel als Raw-Lua erhalten. Eine Cobalt/LuaJ-AST-Abhaengigkeit war im bestehenden Projekt und in den Phase-0-Notizen nicht tatsaechlich ausgewaehlt; eine vollstaendige strukturierte Rekonstruktion von If/While bleibt deshalb offen.
+- Noch nicht abgeschlossen: serverautoritative Speicherung/Netzwerkuebertragung des eigentlichen `NodeGraph`, Klick-Ziehen zum Erzeugen neuer Edges, Live-Abfrage wirklich angeschlossener Peripherie am CC-Netzwerk, der BlockEntityRenderer samt Off-Screen-Textur-Quad sowie ein interaktiver Client-Smoke-Test. Der aktuelle Dialogzustand ist nur clientlokal; damit ist die Gesamt-Definition-of-Done noch nicht erreicht.
+- Verifikation: `./gradlew build` und die Unit-Tests sind erfolgreich. `runServer` erreicht mit CC:Tweaked den Zustand `Done`; Client-/Weltanzeige-Smoke-Test steht wegen der genannten offenen Renderer-/Netzwerkpunkte aus.
