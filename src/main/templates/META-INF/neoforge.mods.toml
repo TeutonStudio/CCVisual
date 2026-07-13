@@ -1,0 +1,33 @@
+modLoader="kotlinforforge"
+loaderVersion="${kotlin_for_forge_loader_version_range}"
+license="${mod_license}"
+
+[[mods]]
+modId="${mod_id}"
+version="${mod_version}"
+displayName="${mod_name}"
+description='''
+Visuelle Entwicklungswerkzeuge fuer CC: Tweaked.
+'''
+
+[[dependencies.${mod_id}]]
+modId="neoforge"
+type="required"
+versionRange="[${neo_version},)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.${mod_id}]]
+modId="minecraft"
+type="required"
+versionRange="${minecraft_version_range}"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.${mod_id}]]
+# CC:Tweaked uses "computercraft" as its NeoForge mod id.
+modId="computercraft"
+type="optional"
+versionRange="${cc_tweaked_version_range}"
+ordering="AFTER"
+side="BOTH"
