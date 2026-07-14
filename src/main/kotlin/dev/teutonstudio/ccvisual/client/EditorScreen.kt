@@ -33,7 +33,10 @@ class EditorScreen(private val blockEntity: ScriptComputerBlockEntity) : Screen(
                 it.setCharacterLimit(1_000_000); it.setValue(LuaCodeGenerator(registry).generate(graph)); it.active = view.editable
                 addRenderableWidget(it)
             }
-        } else canvas = NodeGraphCanvas(8, 36, width - 16, height - 72, graph).also { it.active = view.editable; addRenderableWidget(it) }
+        } else canvas = NodeGraphCanvas(8, 36, width - 16, height - 72, graph, registry) { updated ->
+            graph = updated
+            GraphNetwork.sendIntent(blockEntity, graph, view.representation)
+        }.also { it.active = view.editable; addRenderableWidget(it) }
         addRenderableWidget(Button.builder(Component.literal(if (view.editable) "Speichern" else "Schließen")) { onClose() }.bounds(width - 108, height - 28, 100, 20).build())
     }
 
@@ -56,6 +59,7 @@ class EditorScreen(private val blockEntity: ScriptComputerBlockEntity) : Screen(
             observedSnapshot = blockEntity.clientSnapshotSequence
             graph = blockEntity.nodeGraph
             canvas?.graph = graph
+            if (!blockEntity.lastSnapshotAccepted) canvas?.showServerRejection()
         }
     }
     private fun sendIntent() = GraphNetwork.sendIntent(blockEntity, graph, view.representation)
