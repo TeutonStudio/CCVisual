@@ -15,6 +15,9 @@ object ClientInteractionHandler {
     @SubscribeEvent
     fun rightClick(event: PlayerInteractEvent.RightClickBlock) {
         if (!event.level.isClientSide) return
+        // Sneak-use belongs to the held item (for example a CC:Tweaked wired/wireless modem)
+        // and must not be intercepted by opening the editor screen.
+        if (event.entity.isSecondaryUseActive) return
         val state = event.level.getBlockState(event.pos)
         val anchor = when (state.block) {
             is ScriptComputerBlock -> event.pos

@@ -110,3 +110,22 @@ Dieses Dokument haelt Versionsentscheidungen, offene Designfragen und Hinweise f
 - Der Canvas rendert die Pins aus der `NodeTypeRegistry`, erlaubt typgeprueftes Ziehen von Output nach Input, zeigt die temporaere Verbindung und Konflikte an und entfernt eingehende Verbindungen per Rechtsklick. Optimistische Aenderungen werden bei Serverablehnung sichtbar zurueckgenommen.
 - Weiterhin absichtlich offen fuer Folgeprompts: die Live-Abfrage tatsaechlich angeschlossener CC:Tweaked-Peripherie und der In-World-BlockEntityRenderer mit Off-Screen-Textur. Die bereits vorhandene Reflection erzeugt Typdefinitionen nur aus einer ihr uebergebenen `IPeripheral`-Instanz; sie sucht noch nicht selbst im Netzwerk.
 - Automatisch verifiziert: Unit-Tests einschliesslich eines strukturell ungueltigen Graphpakets, `./gradlew build`, Dedicated-Server-Start bis `Done` sowie Client-Start, integrierter Server und lokaler Login ohne Payload-/Subscriber-Crash. Ein echter Zwei-Client-Test sowie ein interaktiver Neustartnachweis mit zuvor editiertem Graph benoetigen weiterhin eine manuelle Spielsession.
+
+## Phase 2c: Moduskorrektur und Lua-Editor (2026-07-14)
+
+### Korrigiertes Modusmodell
+
+- Die bisherige Beschreibung mit vier Dialogmodi war falsch. Der Dialog ist immer ein Editor und bietet nur die beiden Repräsentationen `NodeGraph` und `Lua`; einen davon unabhängigen View/Edit-Umschalter gibt es nicht.
+- Das spätere In-World-Display ist immer reine, nicht interaktive Anzeige. Es besitzt keinen eigenen Modusschalter und folgt dem persistenten `representationMode`, den der Dialog beim Wechsel zwischen NodeGraph und Lua setzt.
+- `Esc` beziehungsweise `Ctrl+Q` schliesst und verwirft nicht gespeicherte Lua-Änderungen. `Ctrl+S` parst und speichert, ohne den Editor zu schliessen: Der vorhandene `LuaGraphParser` rekonstruiert den kanonischen NodeGraph und erhält nicht strukturiert abbildbare Abschnitte als Raw-Lua-Nodes.
+
+### MultilineTextField-Trade-off
+
+- `MultilineTextField` kapselt Cursor, Auswahl, Zwischenablage, Tastaturnavigation und Umbruch grundsätzlich wiederverwendbar. Die Render-Schicht ist jedoch enger gekoppelt als zunächst angenommen: `MultiLineEditBox.textField` ist privat und `MultilineTextField.StringView` geschützt. Direktes Ableiten erlaubt daher weder Zugriff auf Cursor/Auswahl noch auf die berechneten Anzeigezeilen.
+- Gewählt wurde Variante (a): `LuaEditorWidget` erweitert `MultiLineEditBox`, behält dessen Eingabe- und Scrollverhalten und ersetzt nur `renderContents`. Zwei schmale clientseitige Mixin-Accessors legen die interne Textfeldreferenz und den primitiven Auswahlcursor frei; die Anzeigezeilen werden mit demselben Vanilla-`StringSplitter` rekonstruiert. Das ist weniger duplizierter und updateempfindlicher Eingabecode als Variante (b), ein vollständiger eigener Widget-Nachbau direkt auf `MultilineTextField`.
+- Variante (b) wäre erst sinnvoll, wenn horizontales Scrollen, Autovervollständigung oder weitere IDE-Funktionen eine grundsätzlich andere Layout-/Eingabeschicht erfordern. Dann müssten Fokus, Maus-Selektion, Scroll-to-cursor, Narration und Cursor-/Auswahl-Rendering selbst gepflegt werden.
+
+### Token-Kategorien
+
+- Mindestumfang der tokenbasierten Färbung: alle Lua-Schlüsselwörter einschließlich Literale (`true`, `false`, `nil`), einfache und doppelte Strings, einzeilige `--`-Kommentare, mehrzeilige `--[[...]]`-Kommentare und Zahlenliterale. Die Implementierung ist bewusst ein leichter Zeichen-Tokenizer und kein Parser oder Language Server.
+- Sinnvolle spätere Zusatzkategorie: bekannte CC:Tweaked-Namen wie `peripheral`, `term`, `fs`, `redstone`, `http`, `os`, `turtle`, `commands`, `settings`, `window`, `paintutils`, `textutils`, `keys`, `colors`/`colours` und `parallel`. Diese API-Färbung ist nur kosmetisch und darf unbekannte Peripheral-Methoden nicht als Fehler markieren.

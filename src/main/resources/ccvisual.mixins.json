@@ -4,6 +4,8 @@
   "package": "dev.teutonstudio.ccvisual.mixin",
   "compatibilityLevel": "JAVA_21",
   "client": [
+    "client.MultiLineEditBoxAccessor",
+    "client.MultilineTextFieldAccessor",
     "client.CreativeModeInventoryScreenAccessor",
     "client.CreativeModeTabAccessor",
     "client.CreativeModeTabSectionsMixin"

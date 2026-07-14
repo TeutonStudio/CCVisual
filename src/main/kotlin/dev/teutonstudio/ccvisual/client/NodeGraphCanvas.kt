@@ -20,6 +20,10 @@ class NodeGraphCanvas(
     private val onGraphChanged: (NodeGraph) -> Unit,
 ) : AbstractWidget(x, y, width, height, Component.literal("Node graph")) {
     private data class PinHit(val node: Node, val pin: Pin, val x: Int, val y: Int)
+    private sealed interface PaletteEntry {
+        data class Category(val title: String) : PaletteEntry
+        data class Type(val definition: NodeTypeDefinition) : PaletteEntry
+    }
 
     private var panX = 0.0
     private var panY = 0.0
@@ -29,6 +33,15 @@ class NodeGraphCanvas(
     private var cursorX = 0.0
     private var cursorY = 0.0
     private var feedback: String? = null
+    private var paletteScroll = 0
+    private var draggedType: NodeTypeDefinition? = null
+
+    private val paletteEntries: List<PaletteEntry> = buildList {
+        registry.all().groupBy { it.category }.forEach { (category, definitions) ->
+            add(PaletteEntry.Category(category))
+            definitions.forEach { add(PaletteEntry.Type(it)) }
+        }
+    }
 
     override fun renderWidget(g: GuiGraphics, mouseX: Int, mouseY: Int, partialTick: Float) {
         cursorX = mouseX.toDouble(); cursorY = mouseY.toDouble()
@@ -39,6 +52,43 @@ class NodeGraphCanvas(
 
         graph.nodes.forEach { node -> drawNode(g, node) }
         feedback?.let { g.drawString(Minecraft.getInstance().font, it, x + 6, y + height - 14, 0xffff6868.toInt(), false) }
+        drawPalette(g, mouseX, mouseY)
+        draggedType?.let { drawDraggedType(g, it, mouseX, mouseY) }
+    }
+
+    private fun drawPalette(g: GuiGraphics, mouseX: Int, mouseY: Int) {
+        val font = Minecraft.getInstance().font
+        val left = paletteLeft()
+        g.fill(left, y, x + width, y + height, 0xee202631.toInt())
+        g.fill(left, y, x + width, y + PALETTE_TITLE_HEIGHT, 0xff3b4658.toInt())
+        g.drawString(font, "Nodes", left + 7, y + 6, 0xffffffff.toInt(), false)
+        g.enableScissor(left, y + PALETTE_TITLE_HEIGHT, x + width, y + height)
+        var entryY = y + PALETTE_TITLE_HEIGHT - paletteScroll
+        paletteEntries.forEach { entry ->
+            val entryHeight = entryHeight(entry)
+            if (entryY + entryHeight >= y + PALETTE_TITLE_HEIGHT && entryY <= y + height) {
+                when (entry) {
+                    is PaletteEntry.Category -> {
+                        g.fill(left, entryY, x + width, entryY + entryHeight, 0xff2c3441.toInt())
+                        g.drawString(font, entry.title, left + 6, entryY + 3, 0xff8fb7e8.toInt(), false)
+                    }
+                    is PaletteEntry.Type -> {
+                        val hovered = mouseX in (left + 4) until (x + width - 4) && mouseY in entryY until (entryY + entryHeight)
+                        g.fill(left + 4, entryY + 1, x + width - 4, entryY + entryHeight - 1, if (hovered) 0xff46556b.toInt() else 0xff303947.toInt())
+                        g.drawString(font, entry.definition.title, left + 10, entryY + 4, 0xffe4e8ee.toInt(), false)
+                        g.drawString(font, "::", x + width - 20, entryY + 4, 0xff8491a3.toInt(), false)
+                    }
+                }
+            }
+            entryY += entryHeight
+        }
+        g.disableScissor()
+    }
+
+    private fun drawDraggedType(g: GuiGraphics, definition: NodeTypeDefinition, mouseX: Int, mouseY: Int) {
+        val ghostWidth = 130
+        g.fill(mouseX + 8, mouseY + 5, mouseX + 8 + ghostWidth, mouseY + 27, 0xcc52637e.toInt())
+        g.drawString(Minecraft.getInstance().font, "+ ${definition.title}", mouseX + 13, mouseY + 12, 0xffffffff.toInt(), false)
     }
 
     private fun drawNode(g: GuiGraphics, node: Node) {
@@ -61,6 +111,10 @@ class NodeGraphCanvas(
     override fun mouseClicked(mx: Double, my: Double, button: Int): Boolean {
         if (!active || !isMouseOver(mx, my)) return false
         cursorX = mx; cursorY = my; feedback = null
+        if (mx >= paletteLeft()) {
+            if (button == 0) draggedType = paletteTypeAt(my)
+            return true
+        }
         val pin = hitPin(mx, my)
         if (button == 0 && pin?.pin?.direction == PinDirection.OUTPUT) {
             connecting = pin
@@ -80,6 +134,7 @@ class NodeGraphCanvas(
 
     override fun mouseDragged(mx: Double, my: Double, button: Int, dx: Double, dy: Double): Boolean {
         cursorX = mx; cursorY = my
+        if (button == 0 && draggedType != null) return true
         if (button == 0 && connecting != null) return true
         val node = draggedNode
         if (button == 0 && node != null) {
@@ -95,6 +150,11 @@ class NodeGraphCanvas(
 
     override fun mouseReleased(mx: Double, my: Double, button: Int): Boolean {
         if (button == 0) {
+            draggedType?.let { definition ->
+                if (mx >= x && mx < paletteLeft() && my >= y && my < y + height) addNode(definition, mx, my)
+                draggedType = null
+                return true
+            }
             connecting?.let { finishConnection(it, hitPin(mx, my)) }
             connecting = null
             if (draggedNode != null) onGraphChanged(graph)
@@ -138,9 +198,40 @@ class NodeGraphCanvas(
 
     override fun mouseScrolled(mx: Double, my: Double, scrollX: Double, scrollY: Double): Boolean {
         if (!isMouseOver(mx, my)) return false
+        if (mx >= paletteLeft()) {
+            val contentHeight = paletteEntries.sumOf(::entryHeight)
+            val maxScroll = (contentHeight - (height - PALETTE_TITLE_HEIGHT)).coerceAtLeast(0)
+            paletteScroll = (paletteScroll - (scrollY * 18).toInt()).coerceIn(0, maxScroll)
+            return true
+        }
         zoom = min(2.5, max(0.25, zoom * if (scrollY > 0) 1.1 else 0.9))
         return true
     }
+
+    private fun paletteTypeAt(mouseY: Double): NodeTypeDefinition? {
+        if (mouseY < y + PALETTE_TITLE_HEIGHT || mouseY >= y + height) return null
+        var entryY = y + PALETTE_TITLE_HEIGHT - paletteScroll
+        paletteEntries.forEach { entry ->
+            val entryHeight = entryHeight(entry)
+            if (mouseY >= entryY && mouseY < entryY + entryHeight) return (entry as? PaletteEntry.Type)?.definition
+            entryY += entryHeight
+        }
+        return null
+    }
+
+    private fun addNode(definition: NodeTypeDefinition, mouseX: Double, mouseY: Double) {
+        val graphX = (mouseX - x - panX) / zoom
+        val graphY = (mouseY - y - panY) / zoom
+        val rightEdge = (paletteLeft() - x - panX) / zoom
+        val nodeX = (graphX - NODE_WIDTH / 2.0).coerceAtMost(rightEdge - NODE_WIDTH - 8.0)
+        val node = Node(type = definition.id, position = Vec2(nodeX, graphY - HEADER_HEIGHT / 2.0))
+        graph = graph.copy(nodes = graph.nodes + node)
+        feedback = "${definition.title} hinzugefügt"
+        onGraphChanged(graph)
+    }
+
+    private fun paletteLeft() = x + width - PALETTE_WIDTH
+    private fun entryHeight(entry: PaletteEntry) = if (entry is PaletteEntry.Category) CATEGORY_HEIGHT else TYPE_HEIGHT
 
     override fun updateWidgetNarration(output: NarrationElementOutput) = defaultButtonNarrationText(output)
 
@@ -199,5 +290,9 @@ class NodeGraphCanvas(
         private const val HEADER_HEIGHT = 18.0
         private const val PIN_START = 30.0
         private const val PIN_SPACING = 14.0
+        private const val PALETTE_WIDTH = 172
+        private const val PALETTE_TITLE_HEIGHT = 22
+        private const val CATEGORY_HEIGHT = 15
+        private const val TYPE_HEIGHT = 18
     }
 }
