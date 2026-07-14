@@ -53,4 +53,5 @@ Das Modell ragt wie entworfen ueber den Ankerblock hinaus und beansprucht etwa 3
 - Lua-Codegen und toleranter Raw-Lua-Fallback besitzen gruene Tests fuer If/Else, While, Zuweisung, Peripheral- und Snippet-Aufruf.
 - `representationMode` (`LUA`/`NODEGRAPH`) ist persistent und im BlockEntity-Update-Tag synchronisiert.
 - Der Clientdialog bietet vier Modi; Lua nutzt `MultiLineEditBox`, der Graph-Canvas Pan/Zoom/Node-Drag und rendert vorhandene Verbindungen.
-- Noch offen fuer Phase-2-DoD: Graph-Payload/Serverpersistenz, Edge-Erstellung, echte Netzwerk-Peripheral-Abfrage, Off-Screen-BlockEntityRenderer und interaktiver Client-Smoke-Test.
+- Phase 2b ergaenzt serverautoritative Graph-NBT-Persistenz, revisionsgebundene Intent-/Snapshot-Payloads, defensive Validierung sowie typgeprueftes Erstellen und Entfernen von Verbindungen im Canvas.
+- Noch offen fuer Phase-2-Gesamt-DoD: echte Netzwerk-Peripheral-Abfrage, Off-Screen-BlockEntityRenderer, Zwei-Client-Synchronisation und interaktiver Persistenztest ueber einen Serverneustart.
