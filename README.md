@@ -2,7 +2,7 @@
 
 CCVisual ist ein NeoForge-Mod fuer Minecraft 1.21.1 und bildet die Grundlage fuer visuelle Entwicklungswerkzeuge rund um CC: Tweaked.
 
-Phase 0 enthaelt ausschliesslich das ModDevGradle-/Kotlin-Projektgeruest und eine leere Mod-Einstiegsklasse. Fachlogik folgt in spaeteren Phasen.
+Implementiert sind inzwischen der mehrteilige Skriptcomputer mit persistenter BlockEntity sowie das NodeGraph-Datenmodell, Lua-Codegen/-Import und ein vier Modi umfassender Editor. Der genaue Implementierungs- und Verifikationsstand steht in `PROJECT_STATUS.md`.
 
 ## Entwicklung
 
