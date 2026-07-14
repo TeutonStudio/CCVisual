@@ -22,6 +22,10 @@ class ScriptComputerBlockEntity(pos: BlockPos, state: BlockState) :
     private var nodeGraphRevision: Int = 0
     var nodeGraph: NodeGraph = NodeGraph()
         private set
+    var clientSnapshotSequence: Int = 0
+        private set
+    var lastSnapshotAccepted: Boolean = true
+        private set
     var representationMode: RepresentationMode = RepresentationMode.NODEGRAPH
         private set
 
@@ -49,11 +53,31 @@ class ScriptComputerBlockEntity(pos: BlockPos, state: BlockState) :
     }
 
     fun setRepresentationMode(mode: RepresentationMode) {
+        if (level?.isClientSide != false) return
         if (mode != representationMode) {
             representationMode = mode
             nodeGraphRevision++
             setChangedAndSync()
         }
+    }
+
+    fun applyServerSnapshot(graph: NodeGraph, mode: RepresentationMode, expectedRevision: Int): Boolean {
+        if (level?.isClientSide != false || expectedRevision != nodeGraphRevision || nodeGraphRevision == Int.MAX_VALUE || !GraphValidator.isValid(graph)) return false
+        nodeGraph = graph
+        representationMode = mode
+        nodeGraphRevision++
+        setChangedAndSync()
+        return true
+    }
+
+    fun acceptClientSnapshot(id: UUID, revision: Int, graph: NodeGraph, mode: RepresentationMode, accepted: Boolean) {
+        if (level?.isClientSide != true || revision < nodeGraphRevision || !GraphValidator.isValid(graph)) return
+        nodeGraphId = id
+        nodeGraphRevision = revision
+        nodeGraph = graph
+        representationMode = mode
+        lastSnapshotAccepted = accepted
+        clientSnapshotSequence++
     }
 
     override fun loadAdditional(tag: CompoundTag, registries: HolderLookup.Provider) {

@@ -4,6 +4,7 @@ import dev.teutonstudio.ccvisual.graph.LuaCodeGenerator
 import dev.teutonstudio.ccvisual.graph.LuaGraphParser
 import dev.teutonstudio.ccvisual.graph.NodeGraph
 import dev.teutonstudio.ccvisual.graph.NodeTypeRegistry
+import dev.teutonstudio.ccvisual.network.GraphNetwork
 import dev.teutonstudio.ccvisual.world.block.entity.ScriptComputerBlockEntity
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.components.Button
@@ -17,10 +18,11 @@ class EditorScreen(private val blockEntity: ScriptComputerBlockEntity) : Screen(
         SHOW_GRAPH(ScriptComputerBlockEntity.RepresentationMode.NODEGRAPH, false), EDIT_GRAPH(ScriptComputerBlockEntity.RepresentationMode.NODEGRAPH, true),
     }
     private var view = if (blockEntity.representationMode == ScriptComputerBlockEntity.RepresentationMode.LUA) View.SHOW_LUA else View.SHOW_GRAPH
-    private var graph = NodeGraph()
+    private var graph = blockEntity.nodeGraph
     private val registry = NodeTypeRegistry()
     private var lua: MultiLineEditBox? = null
     private var canvas: NodeGraphCanvas? = null
+    private var observedSnapshot = blockEntity.clientSnapshotSequence
 
     override fun init() {
         clearWidgets()
@@ -39,15 +41,23 @@ class EditorScreen(private val blockEntity: ScriptComputerBlockEntity) : Screen(
         if (view == View.EDIT_LUA) graph = LuaGraphParser().parse(lua?.value.orEmpty())
         canvas?.let { graph = it.graph }
         view = target
-        blockEntity.setRepresentationMode(target.representation)
+        sendIntent()
         init()
     }
     override fun onClose() {
         if (view == View.EDIT_LUA) graph = LuaGraphParser().parse(lua?.value.orEmpty())
         canvas?.let { graph = it.graph }
-        blockEntity.setRepresentationMode(view.representation)
+        sendIntent()
         super.onClose()
     }
+    override fun tick() {
+        super.tick()
+        if (blockEntity.clientSnapshotSequence != observedSnapshot) {
+            observedSnapshot = blockEntity.clientSnapshotSequence
+            graph = blockEntity.nodeGraph
+            canvas?.graph = graph
+        }
+    }
+    private fun sendIntent() = GraphNetwork.sendIntent(blockEntity, graph, view.representation)
     override fun render(g: GuiGraphics, mouseX: Int, mouseY: Int, partialTick: Float) { renderBackground(g, mouseX, mouseY, partialTick); super.render(g, mouseX, mouseY, partialTick) }
 }
-
