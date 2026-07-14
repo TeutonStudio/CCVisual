@@ -1,5 +1,8 @@
 package dev.teutonstudio.ccvisual.world.block.entity
 
+import dev.teutonstudio.ccvisual.graph.GraphNbtCodec
+import dev.teutonstudio.ccvisual.graph.GraphValidator
+import dev.teutonstudio.ccvisual.graph.NodeGraph
 import dev.teutonstudio.ccvisual.registry.ModBlockEntityTypes
 import net.minecraft.core.BlockPos
 import net.minecraft.core.HolderLookup
@@ -17,6 +20,8 @@ class ScriptComputerBlockEntity(pos: BlockPos, state: BlockState) :
 
     private var nodeGraphId: UUID? = null
     private var nodeGraphRevision: Int = 0
+    var nodeGraph: NodeGraph = NodeGraph()
+        private set
     var representationMode: RepresentationMode = RepresentationMode.NODEGRAPH
         private set
 
@@ -59,6 +64,9 @@ class ScriptComputerBlockEntity(pos: BlockPos, state: BlockState) :
             .takeIf(String::isNotBlank)
             ?.let { runCatching { RepresentationMode.valueOf(it) }.getOrNull() }
             ?: RepresentationMode.NODEGRAPH
+        nodeGraph = tag.getCompound(TAG_NODE_GRAPH).let(GraphNbtCodec::decode)
+            ?.takeIf(GraphValidator::isValid)
+            ?: NodeGraph()
     }
 
     override fun saveAdditional(tag: CompoundTag, registries: HolderLookup.Provider) {
@@ -66,6 +74,7 @@ class ScriptComputerBlockEntity(pos: BlockPos, state: BlockState) :
         nodeGraphId?.let { tag.putUUID(TAG_NODE_GRAPH_ID, it) }
         tag.putInt(TAG_NODE_GRAPH_REVISION, nodeGraphRevision)
         tag.putString(TAG_REPRESENTATION_MODE, representationMode.name)
+        tag.put(TAG_NODE_GRAPH, GraphNbtCodec.encode(nodeGraph))
     }
 
     override fun getUpdatePacket(): Packet<ClientGamePacketListener> = ClientboundBlockEntityDataPacket.create(this)
@@ -86,5 +95,6 @@ class ScriptComputerBlockEntity(pos: BlockPos, state: BlockState) :
         private const val TAG_NODE_GRAPH_ID = "nodeGraphId"
         private const val TAG_NODE_GRAPH_REVISION = "nodeGraphRevision"
         private const val TAG_REPRESENTATION_MODE = "representationMode"
+        private const val TAG_NODE_GRAPH = "nodeGraph"
     }
 }
