@@ -84,3 +84,21 @@ Dieses Dokument haelt Versionsentscheidungen, offene Designfragen und Hinweise f
 - Der Parser bildet derzeit einfache Zuweisungen und Funktionsaufrufe strukturiert ab. Kontrollbloecke und sonstige Syntax werden entsprechend der Fallback-Regel als Raw-Lua erhalten. Eine Cobalt/LuaJ-AST-Abhaengigkeit war im bestehenden Projekt und in den Phase-0-Notizen nicht tatsaechlich ausgewaehlt; eine vollstaendige strukturierte Rekonstruktion von If/While bleibt deshalb offen.
 - Noch nicht abgeschlossen: serverautoritative Speicherung/Netzwerkuebertragung des eigentlichen `NodeGraph`, Klick-Ziehen zum Erzeugen neuer Edges, Live-Abfrage wirklich angeschlossener Peripherie am CC-Netzwerk, der BlockEntityRenderer samt Off-Screen-Textur-Quad sowie ein interaktiver Client-Smoke-Test. Der aktuelle Dialogzustand ist nur clientlokal; damit ist die Gesamt-Definition-of-Done noch nicht erreicht.
 - Verifikation: `./gradlew build` und die Unit-Tests sind erfolgreich. `runServer` erreicht mit CC:Tweaked den Zustand `Done`; Client-/Weltanzeige-Smoke-Test steht wegen der genannten offenen Renderer-/Netzwerkpunkte aus.
+
+## Phase 2b: P0-Selbstinspektion (2026-07-14)
+
+### Ist-Zustand der Graph-Speicherung
+
+- Vor Phase 2b speichert `ScriptComputerBlockEntity` ausschliesslich `nodeGraphId`, `nodeGraphRevision` und `representationMode` in NBT und im BlockEntity-Update-Tag.
+- Der eigentliche Inhalt entsteht in `EditorScreen` als `NodeGraph()` und lebt nur im Client-Screen. Node-Positionen, importierter Lua-Inhalt und Edges gehen beim Schliessen beziehungsweise erneuten Oeffnen verloren. Es existiert weder ein serverseitiger Graph-Speicher noch ein Payload fuer Graph-Aenderungen. Das ist die Kernluecke dieser Phase.
+
+### NeoForge-Networking in der verwendeten Version
+
+- Gegen `build/moddev/artifacts/neoforge-21.1.235-sources.jar` geprueft: Payloads implementieren `CustomPacketPayload`, werden ueber `RegisterPayloadHandlersEvent` und einen versionierten `PayloadRegistrar` mit `playToServer`/`playToClient` registriert und verwenden einen `StreamCodec` fuer `RegistryFriendlyByteBuf`.
+- Handler erhalten `IPayloadContext`; dessen `player()` liefert den Absender und `reply(...)` antwortet auf die aktuelle Verbindung. `PacketDistributor.sendToServer(...)` versendet Client-Intents, `sendToPlayersTrackingChunk(...)` verteilt den autoritativen Stand an beobachtende Clients.
+- Quellen: `net/minecraft/network/protocol/common/custom/CustomPacketPayload.java`, `net/neoforged/neoforge/network/event/RegisterPayloadHandlersEvent.java`, `network/registration/PayloadRegistrar.java`, `network/handling/IPayloadContext.java` und `network/PacketDistributor.java` aus der genannten lokalen 21.1.235-Quellen-JAR.
+
+### Synchronisationsentscheidung
+
+- Phase 2b verwendet vollstaendige Graph-Snapshots statt Diffs. Jeder Client-Intent traegt Graph-ID und Basisrevision; nur der Server validiert und erhoeht die Revision. Bei Annahme oder Ablehnung wird der kanonische Snapshot zurueckgesendet, sodass optimistische Client-Aenderungen bestaetigt oder zurueckgenommen werden koennen.
+- Fuer Skriptgraphen mit begrenzter Node-/Edge-Anzahl ist dies einfacher, deterministischer und robuster gegen Paketverlust, Versionsunterschiede und konkurrierende Bearbeitung. Auf Diffs wird erst umgestellt, falls reale Messungen problematische Payloadgroessen zeigen.
