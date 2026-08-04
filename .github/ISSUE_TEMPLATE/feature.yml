@@ -1,0 +1,53 @@
+name: Feature
+about: Plan a CCVisual feature with platform, architecture and verification context
+title: "[Feature] "
+labels: []
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal
+      description: What should the player or developer be able to do?
+    validations:
+      required: true
+  - type: textarea
+    id: current
+    attributes:
+      label: Current behaviour
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behaviour and acceptance criteria
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: Minecraft / NeoForge line
+      value: "Minecraft 1.21.1 / NeoForge 21.1.235"
+    validations:
+      required: true
+  - type: checkboxes
+    id: areas
+    attributes:
+      label: Affected areas
+      options:
+        - label: Graph model or Lua conversion
+        - label: Client UI or rendering
+        - label: Server state, persistence or networking
+        - label: Blocks, registries or resources
+        - label: CC:Tweaked or optional-mod compatibility
+        - label: Build, agents or documentation
+  - type: textarea
+    id: constraints
+    attributes:
+      label: Constraints and non-goals
+  - type: textarea
+    id: validation
+    attributes:
+      label: Validation plan
+      description: Unit tests, GameTests, server/client checks and manual scenarios.
+    validations:
+      required: true
