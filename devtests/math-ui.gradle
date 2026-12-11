@@ -1,0 +1,10 @@
+// Opt-in real-client UI smoke test. Normal builds never include this source directory.
+allprojects {
+    afterEvaluate {
+        kotlin.sourceSets.main.kotlin.srcDir(rootProject.file('devtests/math-ui'))
+        neoForge.runs.client {
+            programArguments.addAll('--width', '1440', '--height', '900')
+            systemProperty 'ccvisual.mathUiOutput', rootProject.file('build/math-ui').absolutePath
+        }
+    }
+}

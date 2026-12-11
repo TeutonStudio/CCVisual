@@ -1,0 +1,11 @@
+// Opt-in real Minecraft editor check; excluded from release builds.
+// ./gradlew --offline -I devtests/copycat-ui.gradle runClient
+allprojects {
+    afterEvaluate {
+        kotlin.sourceSets.main.kotlin.srcDir(rootProject.file('devtests/copycat-ui'))
+        neoForge.runs.client {
+            programArguments.addAll('--width', '1600', '--height', '1000')
+            systemProperty 'ccvisual.copycatUiOutput', rootProject.file('build/copycat-ui').absolutePath
+        }
+    }
+}

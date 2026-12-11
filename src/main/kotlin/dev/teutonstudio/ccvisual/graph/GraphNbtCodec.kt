@@ -3,6 +3,7 @@ package dev.teutonstudio.ccvisual.graph
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.nbt.ListTag
 import net.minecraft.nbt.Tag
+import net.minecraft.nbt.StringTag
 import java.util.UUID
 
 object GraphNbtCodec {
@@ -57,19 +58,37 @@ object GraphNbtCodec {
     private fun encodeParam(value: Any) = CompoundTag().also { tag ->
         when (value) {
             is Boolean -> { tag.putString(KIND, BOOLEAN); tag.putBoolean(VALUE, value) }
-            is Byte, is Short, is Int, is Long -> { tag.putString(KIND, LONG); tag.putLong(VALUE, (value as Number).toLong()) }
-            is Float, is Double -> { tag.putString(KIND, DOUBLE); tag.putDouble(VALUE, (value as Number).toDouble()) }
+            is Byte -> { tag.putString(KIND, "byte"); tag.putByte(VALUE, value) }
+            is Short -> { tag.putString(KIND, "short"); tag.putShort(VALUE, value) }
+            is Int -> { tag.putString(KIND, "int"); tag.putInt(VALUE, value) }
+            is Long -> { tag.putString(KIND, LONG); tag.putLong(VALUE, value) }
+            is Float -> { tag.putString(KIND, "float"); tag.putFloat(VALUE, value) }
+            is Double -> { tag.putString(KIND, DOUBLE); tag.putDouble(VALUE, value) }
             is UUID -> { tag.putString(KIND, UUID_KIND); tag.putUUID(VALUE, value) }
-            else -> { tag.putString(KIND, STRING); tag.putString(VALUE, value.toString()) }
+            else -> {
+                tag.putString(KIND, STRING)
+                tag.put("stringChunks", ListTag().also { list -> value.toString().chunked(8_000).forEach { list.add(StringTag.valueOf(it)) } })
+            }
         }
     }
 
     private fun decodeParam(tag: CompoundTag): Any = when (tag.getString(KIND)) {
         BOOLEAN -> tag.getBoolean(VALUE)
+        "byte" -> tag.getByte(VALUE)
+        "short" -> tag.getShort(VALUE)
+        "int" -> tag.getInt(VALUE)
+        "float" -> tag.getFloat(VALUE)
         LONG -> tag.getLong(VALUE)
         DOUBLE -> tag.getDouble(VALUE)
         UUID_KIND -> tag.getUUID(VALUE)
-        STRING -> tag.getString(VALUE)
+        STRING -> if (tag.contains("stringChunks")) {
+            require(tag.contains("stringChunks", Tag.TAG_LIST.toInt()))
+            val raw = tag.get("stringChunks") as ListTag
+            require(raw.isEmpty() || raw.elementType.toInt() == Tag.TAG_STRING.toInt())
+            val chunks = tag.getList("stringChunks", Tag.TAG_STRING.toInt())
+            require(chunks.size <= 9)
+            (0 until chunks.size).joinToString("") { chunks.getString(it) }
+        } else tag.getString(VALUE)
         else -> error("Unknown parameter type")
     }
 

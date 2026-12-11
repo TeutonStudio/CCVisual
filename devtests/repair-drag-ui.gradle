@@ -1,0 +1,10 @@
+// Graph repair and pointer lifecycle checks in the real Minecraft render loop.
+allprojects {
+    afterEvaluate {
+        kotlin.sourceSets.main.kotlin.srcDir(rootProject.file('devtests/repair-drag-ui'))
+        neoForge.runs.client {
+            programArguments.addAll('--width', '1600', '--height', '1000')
+            systemProperty 'ccvisual.repairDragUiOutput', rootProject.file('build/repair-drag-ui').absolutePath
+        }
+    }
+}

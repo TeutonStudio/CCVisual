@@ -4,6 +4,7 @@ import com.mojang.logging.LogUtils
 import dev.teutonstudio.ccvisual.registry.CCVisualRegistries
 import dev.teutonstudio.ccvisual.registry.ModItems
 import dev.teutonstudio.ccvisual.network.GraphNetwork
+import dev.teutonstudio.ccvisual.runtime.CCVisualRuntime
 import net.minecraft.core.registries.Registries
 import net.minecraft.resources.ResourceKey
 import net.minecraft.resources.ResourceLocation
@@ -25,6 +26,8 @@ object CCVisual {
         CCVisualRegistries.register(modBus)
         modBus.addListener(::addCreativeTabEntries)
         modBus.addListener(GraphNetwork::register)
+        modBus.addListener(CCVisualRuntime::register)
+        modBus.addListener(CCVisualRuntime::setup)
         logger.info("CCVisual geladen")
     }
 

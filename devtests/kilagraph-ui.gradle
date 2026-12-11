@@ -1,0 +1,10 @@
+// Opt-in native KilaGraph acceptance: ./gradlew -I devtests/kilagraph-ui.gradle runClient
+allprojects {
+    afterEvaluate {
+        kotlin.sourceSets.main.kotlin.srcDir(rootProject.file('devtests/kilagraph-ui'))
+        neoForge.runs.client {
+            programArguments.addAll('--width', '1600', '--height', '1000')
+            systemProperty 'ccvisual.kilaUiOutput', rootProject.file('build/kilagraph-ui').absolutePath
+        }
+    }
+}

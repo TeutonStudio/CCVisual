@@ -1,0 +1,10 @@
+// Opt-in real editor hierarchy acceptance: ./gradlew -I devtests/card-hierarchy-ui.gradle runClient
+allprojects {
+    afterEvaluate {
+        kotlin.sourceSets.main.kotlin.srcDir(rootProject.file('devtests/card-hierarchy-ui'))
+        neoForge.runs.client {
+            programArguments.addAll('--width', '1600', '--height', '1000')
+            systemProperty 'ccvisual.hierarchyUiOutput', rootProject.file('build/card-hierarchy-ui').absolutePath
+        }
+    }
+}

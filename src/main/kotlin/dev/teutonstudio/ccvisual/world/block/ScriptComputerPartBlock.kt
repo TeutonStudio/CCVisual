@@ -1,7 +1,6 @@
 package dev.teutonstudio.ccvisual.world.block
 
 import dev.teutonstudio.ccvisual.registry.ModBlocks
-import dev.teutonstudio.ccvisual.world.block.entity.ScriptComputerBlockEntity
 import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
 import net.minecraft.world.InteractionResult
@@ -64,9 +63,7 @@ class ScriptComputerPartBlock(properties: Properties) : Block(properties) {
         player: Player,
         hitResult: BlockHitResult,
     ): InteractionResult {
-        if (!level.isClientSide) {
-            (level.getBlockEntity(anchorPos(pos, state)) as? ScriptComputerBlockEntity)?.ensureNodeGraphReference()
-        }
+        // Project initialization and migration are handled by the editor request.
         return InteractionResult.sidedSuccess(level.isClientSide)
     }
 

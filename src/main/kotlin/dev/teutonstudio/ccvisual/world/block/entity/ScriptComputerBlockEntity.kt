@@ -1,124 +1,120 @@
 package dev.teutonstudio.ccvisual.world.block.entity
 
 import dev.teutonstudio.ccvisual.graph.GraphNbtCodec
-import dev.teutonstudio.ccvisual.graph.GraphValidator
 import dev.teutonstudio.ccvisual.graph.NodeGraph
+import dev.teutonstudio.ccvisual.project.ProjectSavedData
+import dev.teutonstudio.ccvisual.project.LuaProject
 import dev.teutonstudio.ccvisual.registry.ModBlockEntityTypes
+import dev.teutonstudio.ccvisual.runtime.ScriptComputerPeripheral
+import dev.teutonstudio.ccvisual.runtime.StationWire
+import dev.teutonstudio.ccvisual.world.block.ScriptComputerPartBlock
 import net.minecraft.core.BlockPos
 import net.minecraft.core.HolderLookup
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.network.protocol.Packet
 import net.minecraft.network.protocol.game.ClientGamePacketListener
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket
+import net.minecraft.server.level.ServerLevel
 import net.minecraft.world.level.block.Block
 import net.minecraft.world.level.block.entity.BlockEntity
 import net.minecraft.world.level.block.state.BlockState
 import java.util.UUID
 
-class ScriptComputerBlockEntity(pos: BlockPos, state: BlockState) :
-    BlockEntity(ModBlockEntityTypes.SCRIPT_COMPUTER.get(), pos, state) {
-
-    private var nodeGraphId: UUID? = null
-    private var nodeGraphRevision: Int = 0
-    var nodeGraph: NodeGraph = NodeGraph()
-        private set
-    var clientSnapshotSequence: Int = 0
-        private set
-    var lastSnapshotAccepted: Boolean = true
-        private set
-    var representationMode: RepresentationMode = RepresentationMode.NODEGRAPH
+class ScriptComputerBlockEntity(pos: BlockPos, state: BlockState) : BlockEntity(ModBlockEntityTypes.SCRIPT_COMPUTER.get(), pos, state) {
+    val peripheral = ScriptComputerPeripheral(this)
+    internal val wire = StationWire(this)
+    var runtimeAvailable = false
         private set
 
-    fun ensureNodeGraphReference(): NodeGraphReference {
-        val currentId = nodeGraphId
-        if (currentId != null) {
-            return NodeGraphReference(currentId, nodeGraphRevision)
-        }
+    fun publish(project: LuaProject): Boolean = peripheral.publish(project) { project().writePublished(it) }
 
-        val newId = UUID.randomUUID()
-        nodeGraphId = newId
-        setChangedAndSync()
-        return NodeGraphReference(newId, nodeGraphRevision)
-    }
-
-    fun nodeGraphReference(): NodeGraphReference? =
-        nodeGraphId?.let { NodeGraphReference(it, nodeGraphRevision) }
-
-    fun updateNodeGraphRevision(revision: Int) {
-        require(revision >= nodeGraphRevision) { "NodeGraph revision must not move backwards" }
-        if (revision != nodeGraphRevision) {
-            nodeGraphRevision = revision
-            setChangedAndSync()
+    override fun onLoad() {
+        super.onLoad()
+        if (level is ServerLevel) {
+            runtimeAvailable = true
+            // New block placement may bind an item reference after onLoad. Do not allocate an
+            // empty project before setPlacedBy has had the opportunity to restore that reference.
+            if (projectId != null || legacyGraph != null) restoreRuntime()
+            invalidateRuntimeCapabilities()
         }
     }
 
-    fun setRepresentationMode(mode: RepresentationMode) {
-        if (level?.isClientSide != false) return
-        if (mode != representationMode) {
-            representationMode = mode
-            nodeGraphRevision++
-            setChangedAndSync()
+    fun bindProjectReference(id: UUID) {
+        check(level is ServerLevel) { "Projektreferenz benötigt Server" }
+        check(projectId == null || projectId == id) { "Skriptcomputer besitzt bereits ein anderes Projekt" }
+        projectId = id
+        setChanged()
+        restoreRuntime()
+        invalidateRuntimeCapabilities()
+    }
+
+    private fun restoreRuntime() {
+        runCatching {
+            val store = project()
+            runCatching { store.readPublished()?.let(peripheral.publication::restore) }
+                .onFailure { peripheral.publication.fail(it.message ?: "Veröffentlichung konnte nicht geladen werden") }
+            publish(store.read())
+        }.onFailure {
+            peripheral.publication.fail(it.message ?: "Projekt konnte nicht geladen werden")
         }
     }
 
-    fun applyServerSnapshot(graph: NodeGraph, mode: RepresentationMode, expectedRevision: Int): Boolean {
-        if (level?.isClientSide != false || expectedRevision != nodeGraphRevision || nodeGraphRevision == Int.MAX_VALUE || !GraphValidator.isValid(graph)) return false
-        nodeGraph = graph
-        representationMode = mode
-        nodeGraphRevision++
-        setChangedAndSync()
-        return true
+    override fun setRemoved() {
+        runtimeAvailable = false
+        wire.disconnect()
+        super.setRemoved()
+        invalidateRuntimeCapabilities()
     }
 
-    fun acceptClientSnapshot(id: UUID, revision: Int, graph: NodeGraph, mode: RepresentationMode, accepted: Boolean) {
-        if (level?.isClientSide != true || revision < nodeGraphRevision || !GraphValidator.isValid(graph)) return
-        nodeGraphId = id
-        nodeGraphRevision = revision
-        nodeGraph = graph
-        representationMode = mode
-        lastSnapshotAccepted = accepted
-        clientSnapshotSequence++
+    override fun onChunkUnloaded() {
+        runtimeAvailable = false
+        wire.disconnect()
+        super.onChunkUnloaded()
+        invalidateRuntimeCapabilities()
     }
 
+    private fun invalidateRuntimeCapabilities() {
+        val serverLevel = level as? ServerLevel ?: return
+        serverLevel.invalidateCapabilities(worldPosition)
+        for (x in -1..1) for (y in 0..2) for (z in -1..1) {
+            val pos = worldPosition.offset(x, y, z)
+            if (!serverLevel.chunkSource.hasChunk(pos.x shr 4, pos.z shr 4)) continue
+            val state = serverLevel.getBlockState(pos)
+            if (state.block is ScriptComputerPartBlock && ScriptComputerPartBlock.anchorPos(pos, state) == worldPosition)
+                serverLevel.invalidateCapabilities(pos)
+        }
+    }
+
+    var projectId: UUID? = null
+        private set
+    private var legacyGraph: NodeGraph? = null
+    private var legacyRevision = 0
+
+    fun project(): ProjectSavedData {
+        val serverLevel = level as? ServerLevel ?: error("Projektzugriff benötigt Server")
+        val id = projectId ?: UUID.randomUUID().also { projectId = it; setChanged() }
+        val store = ProjectSavedData.open(serverLevel, id, legacyGraph)
+        store.read() // Do not discard legacy data until migration was successfully read.
+        if (legacyGraph != null) { legacyGraph = null; setChanged() }
+        serverLevel.sendBlockUpdated(worldPosition, blockState, blockState, Block.UPDATE_CLIENTS)
+        return store
+    }
     override fun loadAdditional(tag: CompoundTag, registries: HolderLookup.Provider) {
         super.loadAdditional(tag, registries)
-        nodeGraphId = if (tag.hasUUID(TAG_NODE_GRAPH_ID)) tag.getUUID(TAG_NODE_GRAPH_ID) else null
-        nodeGraphRevision = tag.getInt(TAG_NODE_GRAPH_REVISION)
-        representationMode = tag.getString(TAG_REPRESENTATION_MODE)
-            .takeIf(String::isNotBlank)
-            ?.let { runCatching { RepresentationMode.valueOf(it) }.getOrNull() }
-            ?: RepresentationMode.NODEGRAPH
-        nodeGraph = tag.getCompound(TAG_NODE_GRAPH).let(GraphNbtCodec::decode)
-            ?.takeIf(GraphValidator::isValid)
-            ?: NodeGraph()
+        projectId = when {
+            tag.hasUUID("projectId") -> tag.getUUID("projectId")
+            tag.hasUUID("nodeGraphId") -> tag.getUUID("nodeGraphId")
+            else -> null
+        }
+        legacyRevision = tag.getInt("nodeGraphRevision")
+        legacyGraph = if (tag.contains("nodeGraph")) requireNotNull(GraphNbtCodec.decode(tag.getCompound("nodeGraph"))) { "Ungültiger Legacy-Graph; Migration abgebrochen" } else null
     }
-
     override fun saveAdditional(tag: CompoundTag, registries: HolderLookup.Provider) {
         super.saveAdditional(tag, registries)
-        nodeGraphId?.let { tag.putUUID(TAG_NODE_GRAPH_ID, it) }
-        tag.putInt(TAG_NODE_GRAPH_REVISION, nodeGraphRevision)
-        tag.putString(TAG_REPRESENTATION_MODE, representationMode.name)
-        tag.put(TAG_NODE_GRAPH, GraphNbtCodec.encode(nodeGraph))
+        projectId?.let { tag.putUUID("projectId", it) }
+        // Keep a legacy source until first successful lazy migration, including unopened chunks.
+        legacyGraph?.let { tag.put("nodeGraph", GraphNbtCodec.encode(it)); tag.putInt("nodeGraphRevision", legacyRevision) }
     }
-
     override fun getUpdatePacket(): Packet<ClientGamePacketListener> = ClientboundBlockEntityDataPacket.create(this)
-
-    override fun getUpdateTag(registries: HolderLookup.Provider): CompoundTag =
-        CompoundTag().also { saveAdditional(it, registries) }
-
-    private fun setChangedAndSync() {
-        setChanged()
-        level?.sendBlockUpdated(worldPosition, blockState, blockState, Block.UPDATE_CLIENTS)
-    }
-
-    data class NodeGraphReference(val id: UUID, val revision: Int)
-
-    enum class RepresentationMode { LUA, NODEGRAPH }
-
-    companion object {
-        private const val TAG_NODE_GRAPH_ID = "nodeGraphId"
-        private const val TAG_NODE_GRAPH_REVISION = "nodeGraphRevision"
-        private const val TAG_REPRESENTATION_MODE = "representationMode"
-        private const val TAG_NODE_GRAPH = "nodeGraph"
-    }
+    override fun getUpdateTag(registries: HolderLookup.Provider): CompoundTag = CompoundTag().also { tag -> projectId?.let { tag.putUUID("projectId", it) } }
 }

@@ -1,0 +1,12 @@
+// Optional contract test against an existing Copycat Architect build; no runtime dependency.
+// ./gradlew --offline -I devtests/copycat-contract.gradle -PcopycatArchitectPath='../Copycat Architect/build/classes/kotlin/main' test --tests '*ArchitectCompatibilityTest'
+allprojects {
+    afterEvaluate {
+        def architectPath = providers.gradleProperty('copycatArchitectPath').getOrNull()
+        if (architectPath == null || !rootProject.file(architectPath).exists()) {
+            throw new GradleException('Pass -PcopycatArchitectPath=<Architect JAR or compiled classes directory>')
+        }
+        kotlin.sourceSets.test.kotlin.srcDir(rootProject.file('devtests/copycat-contract'))
+        dependencies.add('testImplementation', files(rootProject.file(architectPath)))
+    }
+}

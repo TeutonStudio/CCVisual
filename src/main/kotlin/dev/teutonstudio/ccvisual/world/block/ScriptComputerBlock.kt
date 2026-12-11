@@ -1,6 +1,7 @@
 package dev.teutonstudio.ccvisual.world.block
 
 import dev.teutonstudio.ccvisual.world.block.entity.ScriptComputerBlockEntity
+import dev.teutonstudio.ccvisual.project.ProjectItemReference
 import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
 import net.minecraft.world.InteractionResult
@@ -77,9 +78,7 @@ class ScriptComputerBlock(properties: Properties) : Block(properties), EntityBlo
         player: Player,
         hitResult: BlockHitResult,
     ): InteractionResult {
-        if (!level.isClientSide) {
-            (level.getBlockEntity(pos) as? ScriptComputerBlockEntity)?.ensureNodeGraphReference()
-        }
+        // The project request initializes/migrates server data and reports failures to the editor.
         return InteractionResult.sidedSuccess(level.isClientSide)
     }
 
@@ -92,6 +91,10 @@ class ScriptComputerBlock(properties: Properties) : Block(properties), EntityBlo
     ) {
         super.setPlacedBy(level, pos, state, placer, stack)
         if (level.isClientSide) return
+
+        ProjectItemReference.read(stack)?.let { id ->
+            (level.getBlockEntity(pos) as? ScriptComputerBlockEntity)?.bindProjectReference(id)
+        }
 
         val facing = state.getValue(FACING)
         forEachPartOffset { x, y, z ->

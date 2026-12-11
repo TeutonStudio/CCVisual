@@ -1,0 +1,17 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_computer": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [{ "items": "computercraft:computer_advanced" }]
+      }
+    },
+    "has_the_recipe": {
+      "trigger": "minecraft:recipe_unlocked",
+      "conditions": { "recipe": "ccvisual:script_computer" }
+    }
+  },
+  "requirements": [["has_computer", "has_the_recipe"]],
+  "rewards": { "recipes": ["ccvisual:script_computer"] }
+}

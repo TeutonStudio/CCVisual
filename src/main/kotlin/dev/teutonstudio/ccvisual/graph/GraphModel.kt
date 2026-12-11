@@ -10,8 +10,13 @@ value class NodeTypeId(val value: String) {
     override fun toString(): String = value
 }
 
-enum class DataType { NUMBER, STRING, BOOLEAN, TABLE, PERIPHERAL_HANDLE, NIL, ANY }
+enum class DataType {
+    NUMBER, VECTOR, MATRIX, STRING, BOOLEAN, TABLE, PERIPHERAL_HANDLE, NIL, ANY,
+    INTEGER, COPYCAT_SHAPE, COPYCAT_ROTATION, COPYCAT_FORM, BUILDING_COPYCAT,
+    AREA, SEGMENT_LAYOUT, SEGMENT, ROOM_GEOMETRY, FLOOR, CEILING, ROOM, STOREY, ROOF_LAYOUT, ROOF, BUILDING,
+}
 enum class PinDirection { INPUT, OUTPUT }
+enum class FlowKind { CONTROL, EVENT }
 
 sealed interface Pin {
     val id: String
@@ -23,6 +28,7 @@ data class ExecPin(
     override val id: String,
     override val title: String,
     override val direction: PinDirection,
+    val kind: FlowKind = FlowKind.CONTROL,
 ) : Pin
 
 data class DataPin(
@@ -30,6 +36,8 @@ data class DataPin(
     override val title: String,
     override val direction: PinDirection,
     val dataType: DataType,
+    val dimension: Int? = null,
+    val luaTypes: Set<DataType>? = null,
 ) : Pin
 
 data class PinRef(val nodeId: UUID, val pinId: String)
@@ -52,4 +60,3 @@ data class NodeGraph(
         require(nodes.map(Node::id).toSet().size == nodes.size) { "Node ids must be unique" }
     }
 }
-

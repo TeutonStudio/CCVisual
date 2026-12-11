@@ -6,7 +6,6 @@ import net.minecraft.Util
 import net.minecraft.client.gui.Font
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.components.MultiLineEditBox
-import net.minecraft.client.renderer.RenderType
 import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.Style
 
@@ -16,14 +15,14 @@ class LuaEditorWidget(
     private data class Line(val start: Int, val end: Int, val number: Int, val firstWrap: Boolean)
 
     override fun renderWidget(g: GuiGraphics, mouseX: Int, mouseY: Int, partialTick: Float) {
-        g.fill(x - GUTTER_WIDTH, y, x, y + height, 0xff17191d.toInt())
+        g.fill(x - GUTTER_WIDTH, y, x, y + height, EditorTheme.PANEL)
         super.renderWidget(g, mouseX, mouseY, partialTick)
         g.enableScissor(x - GUTTER_WIDTH, y + 1, x, y + height - 1)
         val scroll = scrollAmount().toInt()
         displayLines(value).forEachIndexed { index, line ->
             if (line.firstWrap) {
                 val label = line.number.toString()
-                g.drawString(editorFont, label, x - 6 - editorFont.width(label), y + 4 + index * LINE_HEIGHT - scroll, 0xff6f7782.toInt(), false)
+                g.drawString(editorFont, label, x - 6 - editorFont.width(label), y + 4 + index * LINE_HEIGHT - scroll, EditorTheme.MUTED, false)
             }
         }
         g.disableScissor()
@@ -49,7 +48,7 @@ class LuaEditorWidget(
                 val to = minOf(selectionEnd, line.end)
                 val left = baseX + editorFont.width(source.substring(line.start, from))
                 val right = baseX + editorFont.width(source.substring(line.start, to))
-                g.fill(RenderType.guiTextHighlight(), left, lineY, right, lineY + LINE_HEIGHT, 0xff0000ff.toInt())
+                g.fill(left, lineY, right, lineY + LINE_HEIGHT, EditorTheme.SELECTED)
             }
             var position = line.start
             tokens.filter { it.end > line.start && it.start < line.end }.forEach { token ->
@@ -62,7 +61,7 @@ class LuaEditorWidget(
             if (position < line.end) drawSegment(g, source, position, line.end, line.start, baseX, lineY, TEXT)
             if (blink && cursor in line.start..line.end) {
                 val cursorX = baseX + editorFont.width(source.substring(line.start, cursor))
-                g.fill(cursorX, lineY - 1, cursorX + 1, lineY + LINE_HEIGHT, 0xffd8dee9.toInt())
+                g.fill(cursorX, lineY - 1, cursorX + 1, lineY + LINE_HEIGHT, EditorTheme.ACCENT)
             }
         }
     }

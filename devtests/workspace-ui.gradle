@@ -1,0 +1,11 @@
+// Run in a separate game directory with ./gradlew --offline -I devtests/workspace-ui.gradle runClient.
+allprojects {
+    afterEvaluate {
+        kotlin.sourceSets.main.kotlin.srcDir(rootProject.file('devtests/workspace-ui'))
+        neoForge.runs.client {
+            gameDirectory = rootProject.file('build/workspace-ui/game')
+            programArguments.addAll('--width', '1708', '--height', '960')
+            systemProperty 'ccvisual.workspaceUiOutput', rootProject.file('build/workspace-ui').absolutePath
+        }
+    }
+}

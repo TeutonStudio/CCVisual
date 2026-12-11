@@ -1,0 +1,11 @@
+// Opt-in real-client screenshot acceptance for semantic Lua function cards.
+allprojects {
+    afterEvaluate {
+        kotlin.sourceSets.main.kotlin.srcDir(rootProject.file('devtests/heli-functions-ui'))
+        neoForge.runs.client {
+            programArguments.addAll('--width', '1600', '--height', '1000')
+            systemProperty 'ccvisual.heliSource', System.getProperty('ccvisual.heliSource', '/tmp/heli-graph-source/HeliSteuerungSkriptPack')
+            systemProperty 'ccvisual.heliUiOutput', rootProject.file('build/heli-functions-ui').absolutePath
+        }
+    }
+}

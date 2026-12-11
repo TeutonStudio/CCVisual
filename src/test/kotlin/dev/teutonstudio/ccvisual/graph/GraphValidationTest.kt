@@ -6,6 +6,19 @@ import org.junit.jupiter.api.Test
 import java.util.UUID
 
 class GraphValidationTest {
+    @Test fun `method arguments wire to call instances and cannot silently target declarations`() {
+        val card = FunctionCardDefinition(path = "main.lua", symbol = "echo", displayName = "Echo",
+            parameters = listOf(FunctionSocket("arg.value", "value", "Wert")))
+        val registry = NodeTypeRegistry(functionCards = listOf(card))
+        val declaration = Node(type = NodeTypeId("function.definition"), params = mapOf("functionId" to card.id))
+        val call = Node(type = NodeTypeId("function.card.${card.id}"))
+        val value = Node(type = NodeTypeId("literal.number"))
+        fun wired(target: Node) = NodeGraph(listOf(value, target), dataConnections = listOf(
+            DataEdge(PinRef(value.id, "value"), PinRef(target.id, "arg.value"))))
+        assertFalse(GraphValidator.isValid(wired(declaration), registry))
+        assertTrue(GraphValidator.isValid(wired(call), registry))
+    }
+
     @Test fun `invalid packet graph is rejected without exception`() {
         val start = Node(type = NodeTypeId("control.start"))
         val invalid = NodeGraph(

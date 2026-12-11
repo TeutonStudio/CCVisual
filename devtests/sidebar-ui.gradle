@@ -1,0 +1,11 @@
+// Opt-in persistent-inspector acceptance: ./gradlew --offline -I devtests/sidebar-ui.gradle runClient
+// This source set is deliberately excluded from normal mod builds.
+allprojects {
+    afterEvaluate {
+        kotlin.sourceSets.main.kotlin.srcDir(rootProject.file('devtests/sidebar-ui'))
+        neoForge.runs.client {
+            programArguments.addAll('--width', '1600', '--height', '1000')
+            systemProperty 'ccvisual.sidebarUiOutput', rootProject.file('build/sidebar-ui').absolutePath
+        }
+    }
+}
